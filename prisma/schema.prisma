@@ -1,0 +1,85 @@
+// NextFlow — Prisma schema
+// Mirrors design-decisions.md §4: JSONB-on-Workflow for canvas shape; separate
+// NodeState for cached outputs; Run + NodeExecution for history. No workflow
+// versioning (run-time NodeExecution.nodeSnapshot covers reproducibility).
+//
+// IMPORTANT: there is also a raw-SQL follow-on migration that adds a partial
+// unique index `Run(workflowId) WHERE status='running'` — this is the §1 / §7b
+// run lock. Prisma's @@unique cannot express a WHERE clause.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workflow {
+  id        String   @id @default(cuid())
+  userId    String // Clerk user id (opaque string, no mirrored User table)
+  name      String
+  nodes     Json // React Flow nodes[] — single source of truth for canvas shape
+  edges     Json // React Flow edges[]
+  viewport  Json // { x, y, zoom }
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  states NodeState[]
+  runs   Run[]
+
+  @@index([userId, updatedAt])
+}
+
+model NodeState {
+  workflowId    String
+  nodeId        String // matches React Flow node id (cuid we generate)
+  lastOutput    Json? // populated by child task on success
+  lastRunStatus String? // "success" | "failed"
+  lastRunAt     DateTime?
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@id([workflowId, nodeId])
+}
+
+model Run {
+  id           String    @id @default(cuid())
+  workflowId   String
+  userId       String
+  scope        Json // { type: "full" | "partial" | "single", nodeIds?: string[] }
+  status       String // "running" | "success" | "failed" | "partial"
+  error        Json? // optional run-level failure / cancellation details
+  triggerRunId String? // orchestrator task's Trigger.dev run id
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  durationMs   Int?
+
+  workflow   Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  executions NodeExecution[]
+
+  @@index([workflowId, startedAt(sort: Desc)])
+  @@index([userId, startedAt(sort: Desc)])
+}
+
+model NodeExecution {
+  id           String    @id @default(cuid())
+  runId        String
+  nodeId       String
+  nodeSnapshot Json // node data at execution time — survives later edits/deletes
+  inputs       Json // resolved inputs, with provenance per field
+  output       Json?
+  status       String // "pending" | "running" | "success" | "failed" | "skipped"
+  error        Json? // { message, code, stack? }
+  triggerRunId String? // child task's Trigger.dev run id (deep-link target)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  durationMs   Int?
+
+  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  // §1 atomic-claim UPDATE keys; also makes upserts cheap
+  @@unique([runId, nodeId])
+  @@index([runId])
+}

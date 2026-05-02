@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  /* Galaxy.ai-inspired palette: purple accent + neutral grays */
+  --color-brand-50: #f5f3ff;
+  --color-brand-100: #ede9fe;
+  --color-brand-200: #ddd6fe;
+  --color-brand-300: #c4b5fd;
+  --color-brand-400: #a78bfa;
+  --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c3aed;
+  --color-brand-700: #6d28d9;
+  --color-brand-800: #5b21b6;
+  --color-brand-900: #4c1d95;
+
+  /* Edge palette (matches ref_image_2.png handle dots) */
+  --color-edge-text: #f59e0b; /* orange */
+  --color-edge-image: #3b82f6; /* blue */
+  --color-edge-video: #a855f7; /* purple */
+  --color-edge-audio: #ec4899; /* pink */
+  --color-edge-file: #6b7280; /* gray */
+  --color-edge-result: #22c55e; /* green into Response */
+
+  --color-canvas-bg: #fafafa;
+  --color-canvas-grid: #e5e7eb;
+
+  --shadow-node: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 4px 12px -2px rgb(0 0 0 / 0.06);
+  --shadow-node-hover: 0 4px 12px -2px rgb(0 0 0 / 0.1), 0 8px 24px -6px rgb(0 0 0 / 0.08);
+
+  --radius-node: 12px;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background-color: white;
+    color: #0a0a0a;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Pulsating glow for nodes whose Trigger run is active. Toggled via class. */
+@keyframes nf-pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(139 92 246 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(139 92 246 / 0);
+  }
+}
+
+.nf-glow {
+  animation: nf-pulse-glow 1.6s ease-in-out infinite;
+}
