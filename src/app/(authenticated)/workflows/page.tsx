@@ -3,6 +3,7 @@ import { requireUserId } from "@/lib/auth";
 import { EmptyState } from "@/components/dashboard/EmptyState";
 import { WorkflowList } from "@/components/dashboard/WorkflowList";
 import { CreateWorkflowButton } from "@/components/dashboard/CreateWorkflowButton";
+import { ImportWorkflowButton } from "@/components/dashboard/ImportWorkflowButton";
 import { WindowFocusRefresh } from "@/components/WindowFocusRefresh";
 import { seedSampleWorkflowOnce } from "@/lib/server-actions/seed";
 import type { WorkflowSummary } from "@/components/dashboard/WorkflowRow";
@@ -53,7 +54,12 @@ export default async function WorkflowsPage() {
             Visual LLM workflows you&apos;ve built or imported.
           </p>
         </div>
-        {!isEmpty && <CreateWorkflowButton />}
+        {!isEmpty && (
+          <div className="flex items-center gap-2">
+            <ImportWorkflowButton />
+            <CreateWorkflowButton />
+          </div>
+        )}
       </header>
       <div className="flex flex-1 flex-col overflow-y-auto">
         {isEmpty ? <EmptyState /> : <WorkflowList workflows={workflows} />}

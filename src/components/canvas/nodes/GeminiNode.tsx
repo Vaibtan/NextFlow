@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useReactFlow, type NodeProps } from "@xyflow/react";
+import { type NodeProps } from "@xyflow/react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { NodeShell } from "../NodeShell";
 import { NodeHeader } from "../NodeHeader";
@@ -14,6 +14,9 @@ import {
   type GeminiModelId,
   type GeminiSettings,
 } from "@/lib/types/workflow";
+import { undoControls, useCanvasStore } from "@/lib/store/canvas-store";
+import { useRunStore } from "@/lib/store/run-store";
+import { GeminiStreamWatcher } from "../GeminiStreamWatcher";
 
 interface ModelOption {
   id: GeminiModelId;
@@ -35,7 +38,8 @@ const textareaClass =
 
 export function GeminiNode(props: NodeProps) {
   const data = asNodeData(props.data, "gemini");
-  const { updateNodeData } = useReactFlow();
+  const updateNodeData = useCanvasStore((s) => s.updateNodeData);
+  const live = useRunStore((s) => s.liveNodeStates[props.id]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const updateField = <K extends keyof typeof data>(key: K, value: (typeof data)[K]) => {
@@ -46,8 +50,28 @@ export function GeminiNode(props: NodeProps) {
     updateNodeData(props.id, { settings: { ...data.settings, ...patch } });
   };
 
+  // Live response: streamed tokens during execution, final text after.
+  const finalText = (live?.output as { text?: string } | undefined)?.text;
+  const responseText = live?.streamedText ?? finalText;
+  const isExecuting =
+    live?.isWorkerActive === true || live?.status === "running";
+  const runState =
+    live?.status === "success"
+      ? "success"
+      : live?.status === "failed"
+        ? "failed"
+        : live?.status === "skipped"
+          ? "skipped"
+          : "idle";
+
   return (
-    <NodeShell width={320} isSelected={props.selected}>
+    <NodeShell
+      width={320}
+      isSelected={props.selected}
+      isExecuting={isExecuting}
+      runState={runState}
+    >
+      <GeminiStreamWatcher nodeId={props.id} />
       <NodeHeader
         nodeId={props.id}
         title="Gemini"
@@ -78,6 +102,8 @@ export function GeminiNode(props: NodeProps) {
           <textarea
             rows={3}
             value={data.prompt}
+            onFocus={undoControls.pause}
+            onBlur={undoControls.resume}
             onChange={(e) => updateField("prompt", e.target.value)}
             disabled={disabled}
             placeholder="Describe what you want Gemini to do…"
@@ -95,6 +121,8 @@ export function GeminiNode(props: NodeProps) {
           <textarea
             rows={2}
             value={data.systemPrompt}
+            onFocus={undoControls.pause}
+            onBlur={undoControls.resume}
             onChange={(e) => updateField("systemPrompt", e.target.value)}
             disabled={disabled}
             placeholder="Optional system instruction"
@@ -173,7 +201,7 @@ export function GeminiNode(props: NodeProps) {
       </div>
 
       <OutputRow handleId={GEMINI_HANDLES.out} label="Response" handleType="text">
-        <OutputPreview placeholder="No output yet" />
+        <OutputPreview text={responseText} placeholder="No output yet" />
       </OutputRow>
     </NodeShell>
   );
@@ -203,6 +231,8 @@ function SettingNumberRow({
         max={max}
         step={step}
         value={value}
+        onFocus={undoControls.pause}
+        onBlur={undoControls.resume}
         onChange={(e) => {
           const v = Number(e.target.value);
           if (Number.isFinite(v)) onChange(v);

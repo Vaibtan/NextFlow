@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { LinkedInBeacon } from "@/components/LinkedInBeacon";
+import { Toaster } from "@/components/Toaster";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <body className="min-h-screen bg-white text-neutral-900 antialiased">
           <LinkedInBeacon />
           {children}
+          <Toaster />
         </body>
       </html>
     </ClerkProvider>

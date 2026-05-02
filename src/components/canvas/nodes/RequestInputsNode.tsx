@@ -1,19 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { useReactFlow, type NodeProps } from "@xyflow/react";
+import { type NodeProps } from "@xyflow/react";
 import { createId } from "@paralleldrive/cuid2";
 import { Plus, Trash2, Image as ImageIcon, Type as TypeIcon } from "lucide-react";
 import { NodeShell } from "../NodeShell";
 import { NodeHeader } from "../NodeHeader";
 import { HandleDot } from "../HandleDot";
-import { OutputPreview } from "../OutputPreview";
+import { ImageUploadField } from "../ImageUploadField";
 import { fieldHandleId } from "@/lib/handles";
 import {
   asNodeData,
   type RequestInputsField,
   type RequestInputsFieldType,
 } from "@/lib/types/workflow";
+import { undoControls, useCanvasStore } from "@/lib/store/canvas-store";
 import { cn } from "@/lib/cn";
 
 const textInputClass =
@@ -22,7 +23,8 @@ const textInputClass =
 
 export function RequestInputsNode(props: NodeProps) {
   const data = asNodeData(props.data, "request-inputs");
-  const { updateNodeData, setEdges } = useReactFlow();
+  const updateNodeData = useCanvasStore((s) => s.updateNodeData);
+  const removeEdgesForFieldHandle = useCanvasStore((s) => s.removeEdgesForFieldHandle);
   const [adding, setAdding] = useState(false);
 
   const updateFields = (next: RequestInputsField[]) => {
@@ -31,7 +33,6 @@ export function RequestInputsNode(props: NodeProps) {
 
   const addField = (fieldType: RequestInputsFieldType) => {
     const baseName = fieldType === "text" ? "text_field" : "image_field";
-    // Avoid collision with existing field names by suffixing _N when needed.
     const existingNames = new Set(data.fields.map((f) => f.name));
     let name = baseName;
     let i = 2;
@@ -59,14 +60,8 @@ export function RequestInputsNode(props: NodeProps) {
 
   const deleteField = (fieldId: string) => {
     updateFields(data.fields.filter((f) => f.id !== fieldId));
-    // Prune any edges sourced from the deleted field's handle — leaving
-    // them around would point at a non-existent `field:<id>` handle.
-    const handleId = fieldHandleId(fieldId);
-    setEdges((edges) =>
-      edges.filter(
-        (e) => !(e.source === props.id && e.sourceHandle === handleId),
-      ),
-    );
+    // Strip dangling edges sourced from the deleted field's handle.
+    removeEdgesForFieldHandle(props.id, fieldHandleId(fieldId));
   };
 
   return (
@@ -153,8 +148,10 @@ function RequestField({ field, onRename, onDelete, onChange }: FieldRowProps) {
         <input
           type="text"
           value={draftName}
+          onFocus={undoControls.pause}
           onChange={(e) => setDraftName(e.target.value)}
           onBlur={() => {
+            undoControls.resume();
             if (draftName !== field.name) onRename(field.id, draftName);
           }}
           onKeyDown={(e) => {
@@ -197,44 +194,18 @@ function RequestField({ field, onRename, onDelete, onChange }: FieldRowProps) {
         <textarea
           rows={2}
           value={field.value}
+          onFocus={undoControls.pause}
+          onBlur={undoControls.resume}
           onChange={(e) => onChange(field.id, e.target.value)}
           placeholder="Enter text…"
           className={`${textInputClass} mt-1.5 resize-none`}
         />
       ) : (
-        <ImageFieldControl
+        <ImageUploadField
           value={field.value}
           onChange={(v) => onChange(field.id, v)}
         />
       )}
     </div>
-  );
-}
-
-function ImageFieldControl({
-  value,
-  onChange: _onChange,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  // Slice 6 swaps this for an Uppy + Transloadit upload flow that writes the
-  // CDN URL back via onChange. For now: thumbnail if a URL is set, else a
-  // stub upload affordance.
-  if (value) {
-    return (
-      <div className="mt-1.5">
-        <OutputPreview imageUrl={value} />
-      </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      disabled
-      className="mt-1.5 flex h-12 w-full items-center justify-center rounded border border-dashed border-neutral-300 bg-neutral-50 text-[11px] italic text-neutral-400"
-    >
-      Upload image (Slice 6)
-    </button>
   );
 }

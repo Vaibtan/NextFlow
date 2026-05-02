@@ -40,7 +40,7 @@ export default async function WorkflowCanvasPage({ params }: PageProps) {
     <main className="flex h-full flex-col overflow-hidden">
       <CanvasTopBar workflowId={workflow.id} workflowName={workflow.name} />
       <div className="relative flex-1 overflow-hidden bg-[var(--color-canvas-bg)]">
-        <CanvasShell graph={graph} />
+        <CanvasShell workflowId={workflow.id} initialGraph={graph} />
       </div>
     </main>
   );

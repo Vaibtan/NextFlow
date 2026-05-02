@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useReactFlow } from "@xyflow/react";
 import { Info, MoreHorizontal, Play, Trash2 } from "lucide-react";
+import { useCanvasStore } from "@/lib/store/canvas-store";
+import { useRunControls } from "@/lib/hooks/use-run-controls";
 import { cn } from "@/lib/cn";
 
 interface NodeHeaderProps {
@@ -30,15 +31,17 @@ export function NodeHeader({
   hideMenu = false,
   description,
 }: NodeHeaderProps) {
-  const { deleteElements } = useReactFlow();
+  // Store-backed delete keeps the canvas single-source-of-truth and
+  // atomically prunes incident edges (no dangling state for autosave).
+  const deleteNode = useCanvasStore((s) => s.deleteNode);
+  const isLocked = useCanvasStore((s) => s.isLocked);
+  const workflowId = useCanvasStore((s) => s.workflowId);
+  const { start, isStarting } = useRunControls({ workflowId: workflowId ?? "" });
   const [menuOpen, setMenuOpen] = useState(false);
 
   const onDelete = () => {
     setMenuOpen(false);
-    // `deleteElements` prunes incident edges in addition to removing the
-    // node — using setNodes(filter) directly leaves dangling edges that
-    // poison validation + autosave.
-    void deleteElements({ nodes: [{ id: nodeId }] });
+    deleteNode(nodeId);
   };
 
   return (
@@ -61,13 +64,15 @@ export function NodeHeader({
         <button
           type="button"
           aria-label="Run this node"
-          // Per-node Run wires up in Slice 9. Stub interaction for now.
-          disabled
+          onClick={() =>
+            start({ type: "single", nodeIds: [nodeId] })
+          }
+          disabled={isLocked || isStarting || !workflowId}
           className={cn(
             "inline-flex h-6 items-center gap-1 rounded-md bg-emerald-100 px-2",
             "text-[11px] font-semibold text-emerald-700",
-            "ring-1 ring-inset ring-emerald-200",
-            "disabled:opacity-70",
+            "ring-1 ring-inset ring-emerald-200 hover:bg-emerald-200",
+            "disabled:cursor-not-allowed disabled:opacity-60",
           )}
         >
           <Play className="h-3 w-3 fill-current" />
@@ -80,8 +85,9 @@ export function NodeHeader({
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
+            disabled={isLocked}
             aria-label="Node actions"
-            className="flex h-6 w-6 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100"
+            className="flex h-6 w-6 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 disabled:opacity-50"
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </button>

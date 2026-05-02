@@ -2,11 +2,17 @@
 
 import { BaseEdge, getBezierPath, type EdgeProps } from "@xyflow/react";
 import { colorForType, type HandleType } from "@/lib/types/handles";
+import { useRunStore } from "@/lib/store/run-store";
 
 interface EdgeDataShape {
   type?: HandleType;
-  /** Slice 8 toggles this when the edge sits on an actively-executing path. */
+  /** Forced active flag — overrides the live-state derivation. */
   isActive?: boolean;
+}
+
+function isLiveActive(state: { isWorkerActive?: boolean; status?: string } | undefined): boolean {
+  if (!state) return false;
+  return state.isWorkerActive === true || state.status === "running";
 }
 
 /**
@@ -18,10 +24,13 @@ interface EdgeDataShape {
  * animation (CSS `react-flow__edge.animated`), so we don't render extra
  * SVG paths here.
  *
- * The `data.isActive` purple overlay wires up in Slice 8.
+ * The purple-pulse overlay fires when EITHER endpoint of this edge is
+ * actively executing — derived from `useRunStore.liveNodeStates`.
  */
 export function AnimatedEdge({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -32,6 +41,9 @@ export function AnimatedEdge({
   markerEnd,
   selected,
 }: EdgeProps) {
+  const sourceLive = useRunStore((s) => s.liveNodeStates[source]);
+  const targetLive = useRunStore((s) => s.liveNodeStates[target]);
+
   const [path] = getBezierPath({
     sourceX,
     sourceY,
@@ -43,7 +55,10 @@ export function AnimatedEdge({
 
   const edgeData = (data ?? {}) as EdgeDataShape;
   const baseColor = edgeData.type ? colorForType(edgeData.type) : "#9ca3af";
-  const isActive = edgeData.isActive === true;
+  const isActive =
+    edgeData.isActive === true ||
+    isLiveActive(sourceLive) ||
+    isLiveActive(targetLive);
 
   return (
     <>

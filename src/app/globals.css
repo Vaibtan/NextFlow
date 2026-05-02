@@ -59,3 +59,13 @@
 .nf-glow {
   animation: nf-pulse-glow 1.6s ease-in-out infinite;
 }
+
+/* Top-of-viewport progress bar that slides while a run is active. */
+@keyframes runbar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
